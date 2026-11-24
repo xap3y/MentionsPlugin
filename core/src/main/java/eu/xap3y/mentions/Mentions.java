@@ -38,6 +38,8 @@ import org.bukkit.permissions.PermissionDefault;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import eu.xap3y.mentions.panel.MentionsPanelIntegration;
+
 import java.io.File;
 
 @SuppressWarnings("UnstableApiUsage")
@@ -156,6 +158,20 @@ public final class Mentions extends JavaPlugin {
             );
         }
 
+        if (useComponents && !isFolia && manager.isPluginEnabled("XaLib")) {
+            try {
+                MentionsPanelIntegration.register(this);
+            } catch (LinkageError incompatibleApi) {
+                getLogger().warning("McPanel integration needs an updated XaLib API");
+            }
+        }
+    }
+
+    public void applyReloadedConfiguration() {
+        ConfigManager.reloadConfig();
+        reloadMessages();
+        setGuiCloseButton();
+        texter.setPrefix(getConfig().getString("prefix", "&7[&bmentions&7] &r"));
     }
 
     public void fixConfig() {

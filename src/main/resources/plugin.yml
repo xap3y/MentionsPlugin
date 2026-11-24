@@ -6,7 +6,7 @@ authors: [ XAP3Y ]
 description: ${description}
 website: ${website}
 folia-supported: true
-softdepend: [ PlaceholderAPI, Vault, ChatControl, EssentialsChat ]
+softdepend: [ PlaceholderAPI, Vault, ChatControl, EssentialsChat${panelSoftDepend} ]
 
 ${dependClause}
 

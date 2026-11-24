@@ -21,6 +21,7 @@ blossom {
 }
 
 dependencies {
+    compileOnly 'eu.xap3y:xalib-panel-api:1.0.0'
     compileOnly "org.spigotmc:spigot-api:1.16.5-R0.1-SNAPSHOT"
     compileOnly "net.kyori:adventure-api:4.17.0"
     compileOnly "net.kyori:adventure-text-serializer-legacy:4.17.0"

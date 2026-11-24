@@ -83,7 +83,8 @@ processResources {
             version: project.version,
             website: "https://plugins.xap3y.eu/mentions",
             description: "Mentions plugin",
-            dependClause: dependLine
+            dependClause: dependLine,
+            panelSoftDepend: isStandalone ? ', XaLib' : ''
     ]
     inputs.properties props
     filteringCharset 'UTF-8'
