@@ -21,13 +21,12 @@ blossom {
 }
 
 dependencies {
-    compileOnly 'eu.xap3y:xalib-panel-api:1.0.0'
     compileOnly "org.spigotmc:spigot-api:1.16.5-R0.1-SNAPSHOT"
     compileOnly "net.kyori:adventure-api:4.17.0"
     compileOnly "net.kyori:adventure-text-serializer-legacy:4.17.0"
     compileOnly "net.kyori:adventure-text-minimessage:4.17.0"
     compileOnly "org.jetbrains:annotations:24.0.0"
-    compileOnly "org.incendo:cloud-paper:2.0.1"
+    compileOnly "org.incendo:cloud-paper:${rootProject.cloudPaperVersion}"
     compileOnly "org.incendo:cloud-annotations:2.1.0"
     compileOnly "eu.xap3y:xagui:${xaGuiVer}"
     compileOnly "me.clip:placeholderapi:2.11.6"

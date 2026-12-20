@@ -3,16 +3,74 @@ plugins {
     id 'io.freefair.lombok' version '8.7.1' apply false
     id 'net.kyori.blossom' version "1.3.1" apply false
     id 'java'
+    id 'maven-publish'
 }
+
+def useMinecore = project.hasProperty('minecore')
+def nexusHost = System.getenv('NEXUS_HOST') ?: findProperty('nexusHost')
+if (useMinecore && !nexusHost) logger.warn('-Pminecore set but NEXUS_HOST / nexusHost is missing')
+
+def minecoreReleasesCredentials = {
+    if (System.getenv('NEXUS_USERNAME')) return [System.getenv('NEXUS_USERNAME'), System.getenv('NEXUS_PASSWORD')]
+    def settings = new File(System.getProperty('user.home'), '.m2/settings.xml')
+    if (!settings.exists()) return null
+    def server = new groovy.xml.XmlSlurper().parse(settings).servers.server.find { it.id.text() == 'minecore-releases' }
+    server.size() ? [server.username.text(), server.password.text()] : null
+}
+def releasesCredentials = useMinecore && nexusHost ? minecoreReleasesCredentials() : null
+if (useMinecore && nexusHost && !releasesCredentials) logger.warn('-Pminecore: no Nexus releases credentials, eu.xap3y comes from mavenLocal / Maven Central')
 
 allprojects {
     group = 'eu.xap3y'
 
     repositories {
+        // before mavenLocal so -Pminecore really uses the Nexus build of xagui
+        if (releasesCredentials) {
+            maven {
+                name = 'minecoreReleases'
+                url = "${nexusHost}/repository/releases/"
+                credentials { username = releasesCredentials[0]; password = releasesCredentials[1] }
+                content { includeGroup 'eu.xap3y' }
+            }
+        }
         mavenLocal()
+        if (useMinecore && nexusHost) {
+            maven {
+                name = 'minecoreThirdparty'
+                url = "${nexusHost}/repository/thirdparty/"
+                content { includeGroup 'org.incendo' }
+            }
+        }
         mavenCentral()
-        maven { url = "https://repo.papermc.io/repository/maven-public/" }
-        maven { url = "https://oss.sonatype.org/content/groups/public/" }
+        // org.incendo snapshots only from Minecore Nexus (PaperMC mirrors them too)
+        maven {
+            url = "https://repo.papermc.io/repository/maven-public/"
+            content { excludeVersionByRegex 'org\\.incendo', '.*', '.*-SNAPSHOT' }
+        }
+        maven {
+            url = "https://oss.sonatype.org/content/groups/public/"
+            content { excludeVersionByRegex 'org\\.incendo', '.*', '.*-SNAPSHOT' }
+        }
+    }
+}
+
+if (releasesCredentials) {
+    try {
+        configurations.detachedConfiguration(dependencies.create("eu.xap3y:xagui:${xaGuiVer}") { transitive = false }).resolve()
+    } catch (Exception e) {
+        logger.warn("Minecore Nexus releases unavailable, using mavenLocal / Maven Central for eu.xap3y: ${e.message}")
+        allprojects { repositories.remove(repositories.findByName('minecoreReleases')) }
+    }
+}
+
+// -Pminecore uses cloud-paper 2.0.2-SNAPSHOT from mavenLocal or Minecore Nexus; falls back to Maven Central 2.0.1 when it cannot be resolved
+ext.cloudPaperVersion = '2.0.1'
+if (useMinecore) {
+    try {
+        configurations.detachedConfiguration(dependencies.create('org.incendo:cloud-paper:2.0.2-SNAPSHOT')).resolve()
+        ext.cloudPaperVersion = '2.0.2-SNAPSHOT'
+    } catch (Exception e) {
+        logger.warn("Minecore cloud-paper 2.0.2-SNAPSHOT unavailable, using ${cloudPaperVersion}: ${e.message}")
     }
 }
 
@@ -35,7 +93,7 @@ dependencies {
     implementation project(':paper')
 
     def xaguiDep = "eu.xap3y:xagui:${xaGuiVer}"
-    def cloudPaperDep = 'org.incendo:cloud-paper:2.0.1'
+    def cloudPaperDep = "org.incendo:cloud-paper:${cloudPaperVersion}"
     def cloudAnnotationsDep = 'org.incendo:cloud-annotations:2.1.0'
 
     implConditional xaguiDep
@@ -66,13 +124,43 @@ tasks {
     }
 }
 
+// dependent and standalone jars are built in separate runs (-Pstandalone), each run publishes its classifier
+// into the same version, so minecore-releases needs "Allow redeploy" for the shared pom
+publishing {
+    publications {
+        mentions(MavenPublication) {
+            artifactId = 'mentions'
+            artifact(tasks.shadowJar)
+        }
+    }
+    repositories {
+        if (nexusHost) {
+            maven {
+                name = 'nexus'
+                url = "${nexusHost}/repository/minecore-releases/"
+                if (System.getenv('NEXUS_USERNAME')) {
+                    credentials {
+                        username = System.getenv('NEXUS_USERNAME')
+                        password = System.getenv('NEXUS_PASSWORD')
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Gradle module metadata would list only the last run's classifier, the pom stays correct
+tasks.withType(GenerateModuleMetadata).configureEach { enabled = false }
+
 tasks.register('buildAll') {
     group = 'build'
     description = 'Builds both standalone and dependent jars'
 
     doLast {
-        exec { commandLine './gradlew', 'clean', 'shadowJar' }
-        exec { commandLine './gradlew', 'shadowJar', '-Pstandalone' }
+        // nested builds don't inherit -P flags from this one
+        def extra = useMinecore ? ['-Pminecore'] : []
+        exec { commandLine(['./gradlew', 'clean', 'shadowJar'] + extra) }
+        exec { commandLine(['./gradlew', 'shadowJar', '-Pstandalone'] + extra) }
         println "Successfully built both jars in build/libs/"
     }
 }
@@ -83,8 +171,7 @@ processResources {
             version: project.version,
             website: "https://plugins.xap3y.eu/mentions",
             description: "Mentions plugin",
-            dependClause: dependLine,
-            panelSoftDepend: isStandalone ? ', XaLib' : ''
+            dependClause: dependLine
     ]
     inputs.properties props
     filteringCharset 'UTF-8'

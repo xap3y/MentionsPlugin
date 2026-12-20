@@ -32,13 +32,10 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.event.Listener;
-import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.permissions.Permission;
 import org.bukkit.permissions.PermissionDefault;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
-
-import eu.xap3y.mentions.panel.MentionsPanelIntegration;
 
 import java.io.File;
 
@@ -158,20 +155,6 @@ public final class Mentions extends JavaPlugin {
             );
         }
 
-        if (useComponents && !isFolia && manager.isPluginEnabled("XaLib")) {
-            try {
-                MentionsPanelIntegration.register(this);
-            } catch (LinkageError incompatibleApi) {
-                getLogger().warning("McPanel integration needs an updated XaLib API");
-            }
-        }
-    }
-
-    public void applyReloadedConfiguration() {
-        ConfigManager.reloadConfig();
-        reloadMessages();
-        setGuiCloseButton();
-        texter.setPrefix(getConfig().getString("prefix", "&7[&bmentions&7] &r"));
     }
 
     public void fixConfig() {

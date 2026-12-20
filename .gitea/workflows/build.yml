@@ -2,7 +2,28 @@ name: Build Mentions plugin
 run-name: Build Mentions plugin
 on: [push]
 jobs:
+    Check-skip:
+        # skip CI only when every commit in the push starts with ~
+        runs-on: ubuntu-latest
+        outputs:
+            skip: ${{ steps.skip.outputs.skip }}
+        steps:
+            - name: Prepare | Check commit messages
+              id: skip
+              run: |
+                  node -e '
+                  const e = require(process.env.GITHUB_EVENT_PATH);
+                  const commits = e.commits || [];
+                  // truncated payload (total_commits > listed) never skips
+                  const total = e.total_commits ?? commits.length;
+                  const skip = commits.length > 0 && total === commits.length
+                      && commits.every(c => (c.message || "").startsWith("~"));
+                  console.log(`skip=${skip}`);
+                  require("fs").appendFileSync(process.env.GITHUB_OUTPUT, `skip=${skip}\n`);
+                  '
     Build-latest-jar:
+        needs: Check-skip
+        if: ${{ needs.Check-skip.outputs.skip != 'true' }}
         runs-on: ubuntu-latest
         steps:
             - name: Build | Prepare packages
@@ -48,6 +69,11 @@ jobs:
                   
                   echo "tag=$tag" >> "$GITHUB_OUTPUT"
             -   name: Build | Gradle buildAll
+                env:
+                    NEXUS_HOST: ${{ vars.NEXUS_HOST }}
+                    NEXUS_USERNAME: ${{ secrets.NEXUS_AI_USERNAME }}
+                    NEXUS_PASSWORD: ${{ secrets.NEXUS_AI_PASSWORD }}
+                    ORG_GRADLE_PROJECT_minecore: "true"
                 run: |
                     chmod +x gradlew
                     ./gradlew buildAll
@@ -62,6 +88,15 @@ jobs:
                       echo "ERROR: No JAR found in build/libs/"
                       exit 1
                     fi
+            -   name: Publish | Nexus
+                env:
+                    NEXUS_HOST: ${{ vars.NEXUS_HOST }}
+                    NEXUS_USERNAME: ${{ secrets.NEXUS_AI_USERNAME }}
+                    NEXUS_PASSWORD: ${{ secrets.NEXUS_AI_PASSWORD }}
+                    ORG_GRADLE_PROJECT_minecore: "true"
+                run: |
+                    ./gradlew publish
+                    ./gradlew publish -Pstandalone
             - name: Release
               uses: https://git.lipovcan.cz/Upstream/gitea-release-action.git@v1
               with:

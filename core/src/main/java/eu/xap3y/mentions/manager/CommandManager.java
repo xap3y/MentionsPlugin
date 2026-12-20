@@ -10,6 +10,8 @@ import org.incendo.cloud.execution.ExecutionCoordinator;
 import org.incendo.cloud.paper.LegacyPaperCommandManager;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.logging.Level;
+
 public class CommandManager implements CommandManagerIface<CommandSender> {
 
     private final AnnotationParser<CommandSender> parser;
@@ -22,8 +24,14 @@ public class CommandManager implements CommandManagerIface<CommandSender> {
                 SenderMapper.identity()
         );
         if (manager.hasCapability(CloudBukkitCapabilities.NATIVE_BRIGADIER)) {
-            manager.registerBrigadier();
-            manager.brigadierManager().setNativeNumberSuggestions(false);
+            // cloud's legacy Brigadier mapper reflects on NMS classes that newer Paper builds no longer have;
+            // commands still work through the Bukkit command map without it
+            try {
+                manager.registerBrigadier();
+                manager.brigadierManager().setNativeNumberSuggestions(false);
+            } catch (RuntimeException | LinkageError e) {
+                instance.getLogger().log(Level.WARNING, "Brigadier support unavailable on this server, continuing without it", e);
+            }
         }
 
         parser = new AnnotationParser<>(manager, CommandSender.class);

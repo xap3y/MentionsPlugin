@@ -3,8 +3,3 @@ rootProject.name = 'Mentions'
 include 'core'
 include 'spigot'
 include 'paper'
-
-def xaLibPanelApi = providers.environmentVariable('XALIB_PANEL_API_PATH').orNull
-if (xaLibPanelApi) {
-    includeBuild(xaLibPanelApi)
-}
