@@ -118,3 +118,14 @@ jobs:
                         --upload-file "$jar" \
                         "ftp://${FTP_HOST}/$(basename "$jar")"
                     done
+            -   name: Publish | FTP latest
+                env:
+                    FTP_HOST: ${{ secrets.FTP_HOST }}
+                    FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+                    FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+                run: |
+                    # overwrite the version-less jar that servers pull
+                    curl --fail --show-error --ftp-create-dirs \
+                      --user "$FTP_USERNAME:$FTP_PASSWORD" \
+                      --upload-file "build/libs/Mentions-${{ steps.version.outputs.version }}-dependent.jar" \
+                      "ftp://${FTP_HOST}/minecore-plugins-automation/latest/Mentions.jar"
